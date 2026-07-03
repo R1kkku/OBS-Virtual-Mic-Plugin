@@ -1,0 +1,19 @@
+// plugin/include/obs_virtual_mic/PluginVersion.h.in
+//
+// CMake configure_file template. Generated at build time into:
+//   ${CMAKE_CURRENT_BINARY_DIR}/include/obs_virtual_mic/PluginVersion.h
+//
+// Consumed by plugin_main.cpp for the load message.
+// Not used by shared/ or driver/ — they have Version.h.
+
+#pragma once
+
+// Injected by CMake from project(... VERSION x.y.z)
+#define OBS_VIRTUAL_MIC_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define OBS_VIRTUAL_MIC_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define OBS_VIRTUAL_MIC_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define OBS_VIRTUAL_MIC_VERSION_STRING "@PROJECT_VERSION@"
+
+// Protocol version from shared/include/obs_virtual_mic/Version.h
+// Stringified here so plugin_main.cpp can log it without #include overhead.
+#define OBS_VIRTUAL_MIC_PROTOCOL_VERSION_STRING "@OBS_VIRTUAL_MIC_PROTOCOL_VERSION@"

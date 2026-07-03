@@ -1,0 +1,134 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "installDir": "${sourceDir}/install/${presetName}",
+      "toolset": "host=x64",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "20",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "OBS_VIRTUAL_MIC_ENABLE_TESTS": "ON",
+        "OBS_ROOT": "C:/obs-sdk"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug — plugin only (no WDK needed)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OBS_VIRTUAL_MIC_BUILD_DRIVER": "OFF",
+        "OBS_VIRTUAL_MIC_DRIVER_TEST_SIGN": "OFF"
+      }
+    },
+    {
+      "name": "debug-with-driver",
+      "displayName": "Debug + Driver (requires WDK)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OBS_VIRTUAL_MIC_BUILD_DRIVER": "ON",
+        "OBS_VIRTUAL_MIC_DRIVER_TEST_SIGN": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release — plugin only (no WDK needed)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "OBS_VIRTUAL_MIC_BUILD_DRIVER": "OFF",
+        "OBS_VIRTUAL_MIC_DRIVER_TEST_SIGN": "OFF"
+      }
+    },
+    {
+      "name": "release-with-driver",
+      "displayName": "Release + Driver (requires WDK)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "OBS_VIRTUAL_MIC_BUILD_DRIVER": "ON",
+        "OBS_VIRTUAL_MIC_DRIVER_TEST_SIGN": "OFF"
+      }
+    },
+    {
+      "name": "release-with-debug",
+      "displayName": "RelWithDebInfo — plugin only",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "OBS_VIRTUAL_MIC_BUILD_DRIVER": "OFF",
+        "OBS_VIRTUAL_MIC_DRIVER_TEST_SIGN": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "debug",
+      "displayName": "Build Debug",
+      "configurePreset": "debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "debug-with-driver",
+      "displayName": "Build Debug + Driver",
+      "configurePreset": "debug-with-driver",
+      "configuration": "Debug"
+    },
+    {
+      "name": "release",
+      "displayName": "Build Release",
+      "configurePreset": "release",
+      "configuration": "Release"
+    },
+    {
+      "name": "release-with-driver",
+      "displayName": "Build Release + Driver",
+      "configurePreset": "release-with-driver",
+      "configuration": "Release"
+    },
+    {
+      "name": "release-with-debug",
+      "displayName": "Build RelWithDebInfo",
+      "configurePreset": "release-with-debug",
+      "configuration": "RelWithDebInfo"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "debug",
+      "displayName": "Test Debug",
+      "configurePreset": "debug",
+      "configuration": "Debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Test Release",
+      "configurePreset": "release",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

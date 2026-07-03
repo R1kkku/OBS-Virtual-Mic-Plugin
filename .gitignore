@@ -1,0 +1,71 @@
+# Build directories
+build/
+out/
+cmake-build-*/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.sln.docview
+*.vcxproj.user
+*.VC.db
+*.VC.opendb
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+_CPack_Packages/
+*.cmake
+!cmake/*.cmake
+
+# Compiled output
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+*.pch
+*.idb
+*.sbr
+*.bsc
+
+# Driver artifacts
+*.sys
+*.cat
+*.inf.bak
+*.cer
+
+# Installer artifacts
+*.msi
+*.wixobj
+*.wixpdb
+
+# Logs
+*.log
+
+# IDE
+.idea/
+*.code-workspace
+
+# clang tools
+.clang-tidy-cache/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Test output
+Testing/
+test_results/
+
+# Third party (fetched by CMake)
+third_party/googletest/
+third_party/obs-studio/

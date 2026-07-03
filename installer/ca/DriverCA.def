@@ -1,0 +1,10 @@
+; installer/ca/DriverCA.def
+; DLL export definition for the MSI custom action DLL.
+; Names must exactly match the DllEntry attributes in OBSVirtualMic.wxs.
+
+LIBRARY DriverCA
+EXPORTS
+    InstallDriver
+    CreateDevice
+    RemoveDevice
+    RemoveDriver

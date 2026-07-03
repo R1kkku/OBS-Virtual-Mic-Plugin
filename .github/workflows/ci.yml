@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Build & Test (shared + plugin skeleton) ────────────────────────────────
+  # Runs on every push. Does NOT require OBS or WDK.
+  # Validates: shared headers compile, SpscRingBuffer tests pass,
+  # SharedMemoryLayout struct size assertions hold.
+  build-and-test:
+    name: Build & Test (${{ matrix.config }})
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Visual Studio environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          vsversion: '2022'
+
+      - name: Cache CMake FetchContent (GoogleTest)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ github.workspace }}/build/_deps
+          key: gtest-${{ runner.os }}-${{ hashFiles('shared/tests/CMakeLists.txt') }}
+          restore-keys: |
+            gtest-${{ runner.os }}-
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build/${{ matrix.config }} `
+            --preset ${{ matrix.config == 'Debug' && 'debug' || 'release' }} `
+            -DOBS_VIRTUAL_MIC_BUILD_DRIVER=OFF `
+            -DOBS_SDK_ONLY_TESTS=ON `
+            -DOBS_VIRTUAL_MIC_ENABLE_TESTS=ON
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: ${{ runner.nprocs }}
+
+      - name: Build
+        run: |
+          cmake --build build/${{ matrix.config }} `
+            --config ${{ matrix.config }} `
+            --parallel ${{ runner.nprocs || 4 }}
+
+      - name: Run Tests
+        run: |
+          ctest --test-dir build/${{ matrix.config }} `
+            --build-config ${{ matrix.config }} `
+            --output-on-failure `
+            --timeout 120 `
+            -j ${{ runner.nprocs || 4 }}
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.config }}
+          path: build/${{ matrix.config }}/Testing/
+
+  # ── Clang-Format check ────────────────────────────────────────────────────
+  format-check:
+    name: Clang-Format
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: choco install llvm --version=18.1.6 -y --no-progress
+
+      - name: Check formatting
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Recurse -Include "*.cpp","*.h" `
+            -Exclude "third_party/*","build/*" | Select-Object -ExpandProperty FullName
+          $failed = @()
+          foreach ($f in $files) {
+            $result = & "C:\Program Files\LLVM\bin\clang-format.exe" --dry-run --Werror $f 2>&1
+            if ($LASTEXITCODE -ne 0) { $failed += $f }
+          }
+          if ($failed.Count -gt 0) {
+            Write-Error "Formatting issues in:`n$($failed -join "`n")"
+            exit 1
+          }
+          Write-Host "All files properly formatted."
+
+  # ── Driver build (self-hosted or WDK runner) ──────────────────────────────
+  # Only runs on main branch pushes (WDK not available on GitHub-hosted runners).
+  # For contributors: run locally with WDK installed.
+  # Uncomment and configure self-hosted runner when available.
+  #
+  # build-driver:
+  #   name: Build Driver
+  #   runs-on: [self-hosted, windows, wdk]
+  #   if: github.ref == 'refs/heads/main'
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - name: Configure with WDK
+  #       run: cmake -S . -B build/driver --preset debug -DOBS_VIRTUAL_MIC_BUILD_DRIVER=ON
+  #     - name: Build driver
+  #       run: cmake --build build/driver --config Debug

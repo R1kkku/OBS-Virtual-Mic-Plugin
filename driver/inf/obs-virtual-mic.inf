@@ -1,0 +1,100 @@
+; ============================================================================
+; obs-virtual-mic.inf
+;
+; Device installation information for OBS Virtual Mic kernel driver.
+;
+; Device class: MEDIA (Sound, video and game controllers)
+; Device type:  Root-enumerated virtual device (software-only, no hardware)
+; Architecture: AMD64 only (OBS Studio is 64-bit only on Windows)
+;
+; Installation:
+;   Use the installer (Phase 6) which calls SetupDiInstallDevice after
+;   creating the Root\OBSVirtualMic device node via device software installation.
+;   For development: devcon.exe install obs-virtual-mic.inf Root\OBSVirtualMic
+;
+; Driver signing:
+;   Development: Test-sign with a self-signed cert (requires Test Mode boot).
+;   Release: EV code-signing certificate (no Test Mode required).
+;
+; After installation, the device appears as:
+;   "Microphone (OBS Virtual Mic)" in Windows Sound → Recording devices.
+; ============================================================================
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = MEDIA
+ClassGuid   = {4d36e96c-e325-11ce-bfc1-08002be10318}
+Provider    = %Provider%
+CatalogFile = obs-virtual-mic.cat
+DriverVer   = 07/02/2026,0.1.0.4
+PnpLockdown = 1
+
+; ── Manufacturer ──────────────────────────────────────────────────────────────
+[Manufacturer]
+%Provider% = OBSVirtualMic_Models,NTAMD64
+
+[OBSVirtualMic_Models.NTAMD64]
+%DeviceName% = OBSVirtualMic_Device,Root\OBSVirtualMic
+
+; ── Device install ────────────────────────────────────────────────────────────
+[OBSVirtualMic_Device.NTAMD64]
+CopyFiles = OBSVirtualMic_CopyFiles
+AddReg    = OBSVirtualMic_AddReg
+
+[OBSVirtualMic_Device.NTAMD64.HW]
+AddReg = OBSVirtualMic_HW_AddReg
+
+; ── Services ──────────────────────────────────────────────────────────────────
+[OBSVirtualMic_Device.NTAMD64.Services]
+AddService = OBSVirtualMicDrv,0x00000002,OBSVirtualMic_ServiceInstall
+
+[OBSVirtualMic_ServiceInstall]
+DisplayName    = %ServiceName%
+ServiceType    = 1         ; SERVICE_KERNEL_DRIVER
+StartType      = 3         ; SERVICE_DEMAND_START
+ErrorControl   = 1         ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %12%\obs-virtual-mic.sys
+LoadOrderGroup = Base
+
+; ── Registry ──────────────────────────────────────────────────────────────────
+[OBSVirtualMic_AddReg]
+; Device friendly name (shown in Device Manager)
+HKR,,"FriendlyName",%REG_SZ%,%DeviceName%
+
+; Endpoint name (shown in Windows Sound control panel)
+; This key is read by the Windows Audio service to label the recording endpoint.
+HKR,"FxProperties","PKEY_Device_FriendlyName",%REG_SZ%,%EndpointName%
+
+; Notify Windows Audio of new audio device
+; This triggers the audio service to re-enumerate capture endpoints.
+HKR,,"AllowIdleRoutingOptimization",%REG_DWORD%,0
+
+[OBSVirtualMic_HW_AddReg]
+; Security: allow read/write from user-mode (required for IOCTL from plugin)
+HKR,,"Security",,"D:P(A;;GA;;;BA)(A;;GA;;;SY)(A;;GRGW;;;WD)"
+
+; ── File copy ─────────────────────────────────────────────────────────────────
+[OBSVirtualMic_CopyFiles]
+obs-virtual-mic.sys
+
+[SourceDisksFiles]
+obs-virtual-mic.sys = 1
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[DestinationDirs]
+OBSVirtualMic_CopyFiles = 12    ; %SystemRoot%\System32\drivers
+
+; ── String table ──────────────────────────────────────────────────────────────
+[Strings]
+; NOTE: Replace "Your Organization" with your actual company name for release.
+; The CatalogFile must be signed before submission to Windows Update / WHQL.
+Provider     = "OBS Virtual Mic Project"
+DeviceName   = "OBS Virtual Mic"
+ServiceName  = "OBS Virtual Mic Driver"
+EndpointName = "Microphone (OBS Virtual Mic)"
+DiskName     = "OBS Virtual Mic Installation Disk"
+
+REG_SZ    = 0x00000000
+REG_DWORD = 0x00010001

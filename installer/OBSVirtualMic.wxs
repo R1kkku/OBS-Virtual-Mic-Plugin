@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  installer/OBSVirtualMic.wxs
+  WiX v4 product definition for OBS Virtual Mic.
+
+  What this installs:
+    1. obs-virtual-mic.sys/.inf/.cat → [DRIVERINSTALLDIR] = %ProgramFiles%\OBS Virtual Mic\driver\
+       Custom action then calls pnputil + SetupAPI to stage the driver and create the device node.
+
+    2. obs-virtual-mic.dll → [PLUGININSTALLDIR]
+       Default: %ProgramFiles%\obs-studio\obs-plugins\64bit\
+       Auto-detected: [OBSInstallDir]obs-plugins\64bit\ (from registry)
+
+  Custom actions (all deferred / elevated / no-impersonate):
+    CA_InstallDriver — pnputil /add-driver [INF] /install
+    CA_CreateDevice  — SetupAPI: create Root\OBSVirtualMic device node
+    CA_RemoveDevice  — SetupAPI: remove Root\OBSVirtualMic device node
+    CA_RemoveDriver  — pnputil /delete-driver oem[n].inf /uninstall
+
+  Variable substitution (passed to wix.exe -d):
+    DriverBinDir = path containing .sys/.inf/.cat
+    PluginBinDir = path containing obs-virtual-mic.dll
+    CABinDir     = path containing DriverCA.dll
+    Version      = semver string (e.g. 0.1.0.0)
+-->
+
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="OBS Virtual Mic"
+           Manufacturer="OBS Virtual Mic Project"
+           Version="$(Version)"
+           UpgradeCode="{B7A4C2D1-E5F6-4A89-B3C8-D9E0F1A2B3C4}"
+           Language="1033"
+           Scope="perMachine"
+           InstallerVersion="500">
+
+    <SummaryInformation
+        Description="OBS Virtual Mic — Zero-VB-CABLE virtual microphone for Windows"
+        Manufacturer="OBS Virtual Mic Project"/>
+
+    <!-- ── Launch conditions ──────────────────────────────────────────────── -->
+    <!-- Windows 10 64-bit (build 18362 = 1903 minimum for pnputil /add-device) -->
+    <Launch Condition="VersionNT64"
+            Message="OBS Virtual Mic requires 64-bit Windows 10 or later."/>
+
+    <!-- ── Upgrade policy ─────────────────────────────────────────────────── -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of OBS Virtual Mic is already installed. Please uninstall it first."/>
+
+    <!-- ── Cabinet ────────────────────────────────────────────────────────── -->
+    <Media Id="1" Cabinet="obsvm.cab" EmbedCab="yes" CompressionLevel="high"/>
+
+    <!-- ── Detect OBS Studio path from registry ───────────────────────────── -->
+    <!--
+      OBS Studio writes its install location to:
+        HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\OBS Studio → InstallLocation
+      This key is only present when OBS was installed via the official installer.
+      Portable OBS installations are detected via the UI directory dialog.
+    -->
+    <Property Id="OBSINSTALLDIR">
+      <RegistrySearch Id="FindOBS64"
+                      Root="HKLM"
+                      Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\OBS Studio"
+                      Name="InstallLocation"
+                      Type="raw"
+                      Bitness="always64"/>
+    </Property>
+
+    <!-- ── Directories ────────────────────────────────────────────────────── -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <!-- Driver files staged here before pnputil stages into driver store -->
+      <Directory Id="OBSVMRoot" Name="OBS Virtual Mic">
+        <Directory Id="DRIVERINSTALLDIR" Name="driver"/>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- Plugin DLL target — resolved in InstallUISequence based on OBS detection -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="OBSDefaultDir" Name="obs-studio">
+        <Directory Id="OBSPluginsDir" Name="obs-plugins">
+          <Directory Id="PLUGININSTALLDIR" Name="64bit"/>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- ── Features ───────────────────────────────────────────────────────── -->
+    <Feature Id="Complete" Title="OBS Virtual Mic" Level="1"
+             Description="Installs the OBS plugin and Windows audio driver.">
+      <ComponentGroupRef Id="DriverFiles"/>
+      <ComponentGroupRef Id="PluginFiles"/>
+    </Feature>
+
+    <!-- ── Driver component group ─────────────────────────────────────────── -->
+    <ComponentGroup Id="DriverFiles" Directory="DRIVERINSTALLDIR">
+      <Component Id="Comp_DriverSys"
+                 Guid="{A1B2C3D4-E5F6-7A8B-9C0D-E1F2A3B4C5D6}"
+                 Bitness="always64">
+        <File Id="File_DriverSys"
+              Name="obs-virtual-mic.sys"
+              Source="$(DriverBinDir)\obs-virtual-mic.sys"
+              KeyPath="yes"/>
+      </Component>
+
+      <Component Id="Comp_DriverInf"
+                 Guid="{B2C3D4E5-F6A7-8B9C-0D1E-F2A3B4C5D6E7}"
+                 Bitness="always64">
+        <File Id="File_DriverInf"
+              Name="obs-virtual-mic.inf"
+              Source="$(DriverBinDir)\obs-virtual-mic.inf"
+              KeyPath="yes"/>
+      </Component>
+
+      <Component Id="Comp_DriverCat"
+                 Guid="{C3D4E5F6-A7B8-9C0D-1E2F-A3B4C5D6E7F8}"
+                 Bitness="always64">
+        <File Id="File_DriverCat"
+              Name="obs-virtual-mic.cat"
+              Source="$(DriverBinDir)\obs-virtual-mic.cat"
+              KeyPath="yes"/>
+      </Component>
+    </ComponentGroup>
+
+    <!-- ── Plugin DLL component group ─────────────────────────────────────── -->
+    <ComponentGroup Id="PluginFiles" Directory="PLUGININSTALLDIR">
+      <Component Id="Comp_PluginDll"
+                 Guid="{D4E5F6A7-B8C9-0D1E-2F3A-B4C5D6E7F8A9}"
+                 Bitness="always64">
+        <File Id="File_PluginDll"
+              Name="obs-virtual-mic.dll"
+              Source="$(PluginBinDir)\obs-virtual-mic.dll"
+              KeyPath="yes"/>
+      </Component>
+    </ComponentGroup>
+
+    <!-- ── Custom Action DLL (embedded in MSI) ────────────────────────────── -->
+    <Binary Id="DriverCA" SourceFile="$(CABinDir)\DriverCA.dll"/>
+
+    <!-- Pass INF path to deferred CAs via CustomActionData property           -->
+    <!-- The property name must match the deferred CA Id exactly.              -->
+    <SetProperty Id="Deferred_InstallDriver"
+                 Value="[DRIVERINSTALLDIR]obs-virtual-mic.inf"
+                 Before="Deferred_InstallDriver"
+                 Sequence="execute"
+                 Condition="NOT Installed" />
+
+    <SetProperty Id="Deferred_RemoveDriver"
+                 Value="[DRIVERINSTALLDIR]obs-virtual-mic.inf"
+                 Before="Deferred_RemoveDriver"
+                 Sequence="execute"
+                 Condition="Installed AND REMOVE=&quot;ALL&quot;" />
+
+    <!-- Deferred install actions (elevated, no impersonation) -->
+    <CustomAction Id="Deferred_InstallDriver"
+                  BinaryRef="DriverCA"
+                  DllEntry="InstallDriver"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check"/>
+
+    <CustomAction Id="Deferred_CreateDevice"
+                  BinaryRef="DriverCA"
+                  DllEntry="CreateDevice"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check"/>
+
+    <!-- Deferred uninstall actions (errors ignored — device may already be gone) -->
+    <CustomAction Id="Deferred_RemoveDevice"
+                  BinaryRef="DriverCA"
+                  DllEntry="RemoveDevice"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore"/>
+
+    <CustomAction Id="Deferred_RemoveDriver"
+                  BinaryRef="DriverCA"
+                  DllEntry="RemoveDriver"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore"/>
+
+    <!-- Set PLUGININSTALLDIR from detected OBS path -->
+    <SetDirectory Id="PLUGININSTALLDIR"
+                  Value="[OBSINSTALLDIR]obs-plugins\64bit\"
+                  Condition="OBSINSTALLDIR" />
+
+    <!-- ── Execute sequence ───────────────────────────────────────────────── -->
+    <InstallExecuteSequence>
+      <!-- Install: run deferred CAs after file copy -->
+      <Custom Action="Deferred_InstallDriver" After="InstallFiles" Condition="NOT Installed" />
+      <Custom Action="Deferred_CreateDevice" After="Deferred_InstallDriver" Condition="NOT Installed" />
+
+      <!-- Uninstall: remove device and driver before files are deleted -->
+      <Custom Action="Deferred_RemoveDevice" Before="RemoveFiles" Condition="Installed AND REMOVE=&quot;ALL&quot;" />
+      <Custom Action="Deferred_RemoveDriver" Before="RemoveFiles" Condition="Installed AND REMOVE=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+
+    <!-- ── UI ─────────────────────────────────────────────────────────────── -->
+    <!--
+      WixUI_InstallDir: shows a directory selection dialog.
+      PLUGININSTALLDIR is the directory the user can override.
+      The driver goes to a fixed location; only the plugin dir is configurable.
+    -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="PLUGININSTALLDIR"/>
+
+    <!--
+      License: must be an RTF file.
+      Generate from LICENSE (GPLv2 text) via: pandoc LICENSE -o LICENSE.rtf
+    -->
+    <WixVariable Id="WixUILicenseRtf" Value="LICENSE.rtf"/>
+
+  </Package>
+</Wix>
